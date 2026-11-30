@@ -14,8 +14,7 @@ MODELS = [
     "gemma-4-26b-a4b-it",
 ]
 
-SYSTEM_PROMPT = "Tum ek HR manager ho jo mock interview leta hai."
-
+SYSTEM_PROMPT = "Tum ek HR manager ho jo mock interview leta hai. Ek baar mein sirf ek sawal poochho."
 
 def ask_llm(history, retries=2):
     for model in MODELS:
