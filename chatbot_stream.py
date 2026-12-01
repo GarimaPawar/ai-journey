@@ -13,7 +13,7 @@ MODELS = [
     "gemini-2.5-flash-lite",
 ]
 
-SYSTEM_PROMPT = "Tum ek friendly teacher ho jo simple Hinglish mein samjhate ho."
+SYSTEM_PROMPT = "Tum ek HR manager ho jo mock interview leta hai. Ek baar mein sirf ek sawal poochho."
 
 
 def stream_llm(history, retries=2):
