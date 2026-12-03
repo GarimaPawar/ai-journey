@@ -1,0 +1,3 @@
+Frontend developer with 1 year of experience.
+Skills: HTML, CSS, JavaScript, React.
+Built responsive web pages and integrated REST APIs.
