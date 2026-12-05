@@ -4,6 +4,7 @@ import numpy as np
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
+from pypdf import PdfReader
 
 load_dotenv()
 client = genai.Client (api_key=os.getenv ("GEMINI_API_KEY"))
@@ -85,10 +86,21 @@ Sawal: {question}"""
     return generate(prompt), top_chunks
 
 
-with open("my_resume.txt", "r", encoding="utf-8") as f:
-    text = f.read()
+reader = PdfReader("sample.pdf")
+text = "\n".join(page.extract_text() or "" for page in reader.pages)
+print("PDF se kitne characters mile:", len(text))
 
-chunks = [c.strip() for c in text.split("\n") if c.strip()]
+
+def make_chunks(text, size=400, overlap=50):
+    chunks = []
+    start = 0
+    while start < len(text):
+        chunks.append(text[start:start + size].strip())
+        start += size - overlap
+    return [c for c in chunks if c]
+
+
+chunks = make_chunks(text)
 chunk_vectors = embed(chunks)
 print(f"{len(chunks)} chunks ready. Band karne ke liye 'exit' likho.\n")
 
