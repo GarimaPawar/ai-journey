@@ -5,6 +5,8 @@ from pydantic import BaseModel
 from google import genai
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from fastapi import UploadFile, File
+from pypdf import PdfReader
 
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -100,3 +102,13 @@ def ask(q: Question):
         contents=q.text,
     )
     return {"answer": r.text}
+
+pdf_text = "" \
+
+
+@app.post("/upload")
+async def upload(file: UploadFile = File(...)):
+    global pdf_text
+    reader = PdfReader(file.file)
+    pdf_text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    return {"filename": file.filename, "characters": len(pdf_text)}
