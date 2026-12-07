@@ -27,40 +27,61 @@ PAGE = """
 <head>
   <meta charset="utf-8">
   <title>AI Journey</title>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
   <style>
     body { max-width: 600px; margin: 40px auto; font-family: sans-serif; }
     textarea { width: 100%; }
-    #answer { white-space: pre-wrap; margin-top: 16px; }
   </style>
 </head>
 <body>
-  <h2>AI Journey</h2>
-  <textarea id="q" rows="4" placeholder="Apna sawal likho..."></textarea>
-  <br>
-  <button id="btn" onclick="ask()">Poochho</button>
-  <p id="answer"></p>
+  <div id="root"></div>
 
-  <script>
-    async function ask() {
-      const q = document.getElementById("q").value.trim();
-      const out = document.getElementById("answer");
-      const btn = document.getElementById("btn");
-      if (!q) return;
-      btn.disabled = true;
-      out.textContent = "Soch raha hai...";
-      try {
-        const res = await fetch("/ask", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: q }),
-        });
-        const data = await res.json();
-        out.textContent = data.answer || "Jawab nahi mila.";
-      } catch (e) {
-        out.textContent = "Server se connect nahi ho paya.";
+  <script type="text/babel">
+    const { useState } = React;
+
+    function App() {
+      const [text, setText] = useState("");
+      const [answer, setAnswer] = useState("");
+      const [loading, setLoading] = useState(false);
+
+      async function ask() {
+        setLoading(true);
+        setAnswer("");
+        try {
+          const res = await fetch("/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          const data = await res.json();
+          setAnswer(data.answer);
+        } catch (e) {
+          setAnswer("Server se connect nahi ho paya.");
+        }
+        setLoading(false);
       }
-      btn.disabled = false;
+
+      return (
+        <div>
+          <h2>AI Journey (React)</h2>
+          <textarea
+            rows={4}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Apna sawal likho..."
+          />
+          <br />
+          <button onClick={ask} disabled={loading || !text.trim()}>
+            {loading ? "Soch raha hai..." : "Poochho"}
+          </button>
+          <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
+        </div>
+      );
     }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
   </script>
 </body>
 </html>
