@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi import UploadFile, File
 from pypdf import PdfReader
+import time
+import numpy as np
 
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -112,3 +114,68 @@ async def upload(file: UploadFile = File(...)):
     reader = PdfReader(file.file)
     pdf_text = "\n".join(page.extract_text() or "" for page in reader.pages)
     return {"filename": file.filename, "characters": len(pdf_text)}
+
+chunks = []
+chunk_vectors = []
+
+
+def embed(texts, retries=4):
+    for attempt in range(retries):
+        try:
+            result = client.models.embed_content(
+                model="gemini-embedding-001", contents=texts
+            )
+            return [np.array(e.values) for e in result.embeddings]
+        except Exception:
+            time.sleep(2 ** attempt)
+    raise RuntimeError("Embedding nahi ban payi")
+
+
+def make_chunks(text, size=400, overlap=50):
+    out = []
+    start = 0
+    while start < len(text):
+        out.append(text[start:start + size].strip())
+        start += size - overlap
+    return [c for c in out if c]
+
+
+def similarity(a, b):
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+
+@app.post("/index-pdf")
+def index_pdf():
+    global chunks, chunk_vectors
+    if not pdf_text.strip():
+        return {"error": "Pehle PDF upload karo"}
+    chunks = make_chunks(pdf_text)
+    chunk_vectors = embed(chunks)
+    return {"chunks": len(chunks)}
+
+
+@app.post("/ask-pdf")
+def ask_pdf(q: Question):
+    if not chunks:
+        return {"answer": "Pehle PDF upload aur index karo."}
+    q_vec = embed([q.text])[0]
+    scored = sorted(
+        ((similarity(q_vec, v), c) for v, c in zip(chunk_vectors, chunks)),
+        reverse=True,
+    )
+    context = "\n".join(c for _, c in scored[:2])
+    prompt = f"""Neeche diye gaye hisse padho aur sawal ka jawab do.
+
+Rules:
+- Sirf diye gaye hisse se jawab do
+- Agar jawab hisse mein nahi hai, to bolo: "PDF mein yeh jankari nahi hai."
+- Koi number, tool ya claim khud mat banao
+
+Hisse:
+{context}
+
+Sawal: {q.text}"""
+    r = client.models.generate_content(
+        model="gemini-3.5-flash-lite", contents=prompt
+    )
+    return {"answer": r.text}
