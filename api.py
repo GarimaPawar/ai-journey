@@ -30,13 +30,14 @@ PAGE = """
 <html>
 <head>
   <meta charset="utf-8">
-  <title>AI Journey</title>
+  <title>PDF Q&A</title>
   <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
   <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
   <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
   <style>
     body { max-width: 600px; margin: 40px auto; font-family: sans-serif; }
     textarea { width: 100%; }
+    .box { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; }
   </style>
 </head>
 <body>
@@ -46,15 +47,38 @@ PAGE = """
     const { useState } = React;
 
     function App() {
+      const [file, setFile] = useState(null);
+      const [status, setStatus] = useState("");
+      const [ready, setReady] = useState(false);
       const [text, setText] = useState("");
       const [answer, setAnswer] = useState("");
       const [loading, setLoading] = useState(false);
+
+      async function upload() {
+        if (!file) return;
+        setStatus("Upload ho raha hai...");
+        setReady(false);
+        try {
+          const form = new FormData();
+          form.append("file", file);
+          const r1 = await fetch("/upload", { method: "POST", body: form });
+          if (!r1.ok) throw new Error("upload fail");
+          setStatus("Index ban raha hai...");
+          const r2 = await fetch("/index-pdf", { method: "POST" });
+          if (!r2.ok) throw new Error("index fail");
+          const d2 = await r2.json();
+          setStatus("Taiyar! " + d2.chunks + " chunks bane.");
+          setReady(true);
+        } catch (e) {
+          setStatus("Error aaya. Uvicorn terminal dekho.");
+        }
+      }
 
       async function ask() {
         setLoading(true);
         setAnswer("");
         try {
-          const res = await fetch("/ask", {
+          const res = await fetch("/ask-pdf", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text }),
@@ -69,15 +93,18 @@ PAGE = """
 
       return (
         <div>
-          <h2>AI Journey (React)</h2>
-          <textarea
-            rows={4}
-            value={text}
+          <h2>PDF Q&A (RAG)</h2>
+          <div className="box">
+            <input type="file" accept=".pdf"
+              onChange={(e) => setFile(e.target.files[0])} />
+            <button onClick={upload} disabled={!file}>Upload</button>
+            <p>{status}</p>
+          </div>
+          <textarea rows={3} value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Apna sawal likho..."
-          />
+            placeholder="PDF ke baare mein sawal likho..." />
           <br />
-          <button onClick={ask} disabled={loading || !text.trim()}>
+          <button onClick={ask} disabled={!ready || loading || !text.trim()}>
             {loading ? "Soch raha hai..." : "Poochho"}
           </button>
           <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
